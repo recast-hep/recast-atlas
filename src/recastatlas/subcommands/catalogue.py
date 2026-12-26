@@ -39,6 +39,7 @@ def check(name):
 @click.argument("name")
 @click.argument("path")
 def create(name, path):
+    path = os.fspath(path)
     template_path = files("recastatlas") / "data/templates/helloworld"
     shutil.copytree(template_path, path, dirs_exist_ok=True)
     recast_file = os.path.join(path, "recast.yml")

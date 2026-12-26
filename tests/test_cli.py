@@ -10,7 +10,7 @@ from click.testing import CliRunner
 
 from recastatlas.backends import get_shell_packtivity, run_sync_packtivity
 from recastatlas.cli import recastatlas
-from recastatlas.subcommands.catalogue import catalogue
+from recastatlas.subcommands.catalogue import catalogue, create
 from recastatlas.subcommands.run import run
 
 
@@ -35,6 +35,15 @@ def test_run_catalogue():
     runner = CliRunner()
     test = runner.invoke(catalogue, ["ls"])
     assert test.exit_code == 0
+
+
+def test_catalogue_create_with_path(tmp_path, capsys):
+    project = tmp_path / "worker's analysis"
+    create.callback("analysis", project)
+    assert (project / "recast.yml").is_file()
+    assert (
+        f"recast catalogue add {shlex.quote(str(project))}" in capsys.readouterr().out
+    )
 
 
 def test_catalogue_paths_with_spaces(tmp_path):
