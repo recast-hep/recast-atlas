@@ -3,6 +3,7 @@ from __future__ import annotations
 import getpass
 import logging
 import os
+import shlex
 import shutil
 import string
 from importlib.resources import files
@@ -47,16 +48,25 @@ def create(name, path):
     with open(recast_file, "w") as f:
         f.write(data)
     click.secho(
-        f"New skeleton created at {path}\nRun $(recast catalogue add {path}) to add to the catlogue"
+        f"New skeleton created at {path}\n"
+        f'Run eval "$(recast catalogue add {shlex.quote(path)})" to add it to the catalogue'
     )
 
 
 @catalogue.command()
 def paths():
     paths = config.catalogue_paths()
-    out = "\n".join(["* " + x for x in paths])
+    out = "\n".join(f"* {path}" for path in paths)
     click.secho("Paths considered by RECAST:\n--------------------------")
     click.secho(out)
+
+
+def _export_catalogue(paths):
+    if paths:
+        value = ":".join(sorted(set(paths)))
+        click.secho(f"export RECAST_ATLAS_CATALOGUE={shlex.quote(value)}")
+    else:
+        click.secho("unset RECAST_ATLAS_CATALOGUE")
 
 
 @catalogue.command()
@@ -66,8 +76,7 @@ def add(path):
     if os.path.exists(path) and os.path.isdir(path):
         paths = config.catalogue_paths(include_default=False)
         paths.append(path)
-        paths = sorted(list(set(paths)))
-        click.secho("export RECAST_ATLAS_CATALOGUE=" + ":".join(paths))
+        _export_catalogue(paths)
     else:
         log.warning("path %s does not exist or is not a directory", path)
         raise click.Abort()
@@ -78,12 +87,7 @@ def add(path):
 def rm(path):
     path = os.path.realpath(path)
     paths = config.catalogue_paths(include_default=False)
-    filtered_paths = [p for p in paths if p != path]
-    filtered_paths = sorted(list(set(filtered_paths)))
-    if not filtered_paths:
-        click.secho("unset RECAST_ATLAS_CATALOGUE")
-    else:
-        click.secho("export RECAST_ATLAS_CATALOGUE=" + ":".join(filtered_paths))
+    _export_catalogue([p for p in paths if p != path])
 
 
 @catalogue.command()

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import shlex
 import subprocess
 import textwrap
@@ -10,6 +9,7 @@ import textwrap
 from recastatlas.exceptions import BackendNotAvailableException
 
 from .. import exceptions
+from .packtivity import packtivity_args
 
 log = logging.getLogger(__name__)
 
@@ -44,25 +44,15 @@ except (ImportError, exceptions.BackendNotAvailableException):
 
 
 def get_shell_packtivity(name, spec, backend):
-    workname = name
-    shellcmd = (
-        "packtivity-util shell {spec} -t {toplevel}  -w {workname} {readdirs}".format(
-            spec=spec["spec"],
-            toplevel=spec["toplevel"],
-            workname=workname,
-            readdirs=" ".join(
-                [f"-r {os.path.realpath(d)}" for d in spec.get("data", [])]
-            ),
-        )
-    )
+    shellcmd = ["packtivity-util", "shell", *packtivity_args(name, spec)]
     if backend == "local":
-        return subprocess.check_output(shlex.split(shellcmd)).decode("ascii")
+        return subprocess.check_output(shellcmd).decode("ascii")
     if backend == "docker":
         command, dockerconfig = setup_docker()
         script = f"""\
 mkdir -p ~/.docker
 echo '{json.dumps(dockerconfig)}' > ~/.docker/config.json
-{shellcmd}
+{shlex.join(shellcmd)}
         """
         command += ["sh", "-c", textwrap.dedent(script)]
         return subprocess.check_output(command).decode("ascii")

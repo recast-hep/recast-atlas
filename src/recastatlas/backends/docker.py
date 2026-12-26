@@ -4,6 +4,7 @@ import base64
 import json
 import logging
 import os
+import shlex
 import subprocess
 import textwrap
 
@@ -11,6 +12,7 @@ import yaml
 
 from ..config import config
 from ..exceptions import FailedRunException
+from .packtivity import packtivity_args
 
 log = logging.getLogger(__name__)
 
@@ -118,7 +120,7 @@ class DockerBackend:
         subprocess.check_call(command)
 
     def run_packtivity(self, name, spec):
-        workname = name
+        args = packtivity_args(name, spec, "/tmp/pars.yml")
         command, dockerconfig = setup_docker()
         script = """\
 mkdir -p ~/.docker
@@ -126,16 +128,11 @@ cat << 'EOF' > /tmp/pars.yml
 {pars}
 EOF
 echo '{dockerconfig}' > ~/.docker/config.json
-packtivity-run {spec} -t {toplevel} /tmp/pars.yml -w {workname} {readdirs}
+packtivity-run {args}
         """.format(
-            spec=spec["spec"],
+            args=shlex.join(args),
             dockerconfig=json.dumps(dockerconfig),
-            workname=workname,
-            toplevel=spec["toplevel"],
             pars=yaml.safe_dump(spec["parameters"], default_flow_style=False),
-            readdirs=" ".join(
-                [f"-r {os.path.realpath(d)}" for d in spec.get("data", [])]
-            ),
         )
         command += ["sh", "-c", textwrap.dedent(script)]
         try:
