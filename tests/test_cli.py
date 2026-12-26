@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import shlex
 import subprocess
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -63,11 +64,14 @@ def test_catalogue_paths_with_spaces(tmp_path):
 @pytest.mark.parametrize(
     "backend, action", [("local", "shell"), ("docker", "shell"), ("docker", "run")]
 )
-def test_packtivity_paths_with_spaces(tmp_path, monkeypatch, backend, action):
-    name = "work directory"
+@pytest.mark.parametrize("path_type", [str, Path])
+def test_packtivity_paths_with_spaces(
+    tmp_path, monkeypatch, backend, action, path_type
+):
+    name = path_type("work directory")
     spec = {
         "spec": "my steps.yml#/hello",
-        "toplevel": str(tmp_path / "ATLAS analysis"),
+        "toplevel": path_type(tmp_path / "ATLAS analysis"),
         "parameters": {},
         "data": [str(tmp_path / "input files"), str(tmp_path / "other")],
     }
@@ -89,10 +93,10 @@ def test_packtivity_paths_with_spaces(tmp_path, monkeypatch, backend, action):
         line = next(s for s in command[-1].splitlines() if s.startswith("packtivity-"))
         command = shlex.split(line)
     assert spec["spec"] in command
-    assert command[command.index("-t") + 1] == spec["toplevel"]
+    assert command[command.index("-t") + 1] == str(spec["toplevel"])
     assert command[command.index("-w") :] == [
         "-w",
-        name,
+        str(name),
         "-r",
         spec["data"][0],
         "-r",

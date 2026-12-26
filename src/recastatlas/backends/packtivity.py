@@ -8,4 +8,4 @@ def packtivity_args(name, spec, *parfiles):
     args = [spec["spec"], "-t", spec["toplevel"], *parfiles, "-w", name]
     for directory in spec.get("data", []):
         args.extend(["-r", os.path.realpath(directory)])
-    return args
+    return [str(arg) for arg in args]
