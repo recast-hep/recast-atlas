@@ -23,11 +23,6 @@ def ls(check):
             try:
                 status = "OK" if check_backend(backend) else "NOT OK"
             except BackendNotAvailableException:
-                # check_backend is performed by iterating through the global
-                # dict recastatlas.backends.BACKENDS and checking each backend
-                # key. If a backend is missing from the installation it will
-                # not be loaded into the dict and will raise a
-                # recastatlas.exceptions.BackendNotAvailableException.
                 status = "NOT AVAILABLE"
         else:
             status = ""

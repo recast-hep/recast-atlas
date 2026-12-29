@@ -6,41 +6,44 @@ import os
 import shlex
 import subprocess
 import textwrap
+from importlib.util import find_spec
 
-from recastatlas.exceptions import BackendNotAvailableException
+from recastatlas.backends.docker import DockerBackend, setup_docker
 
 from .. import exceptions
 
 log = logging.getLogger(__name__)
 
-BACKENDS = {}
-try:
-    from .reana import ReanaBackend
+BACKENDS = {"docker": DockerBackend()}
 
-    BACKENDS["reana"] = ReanaBackend()
-except (ImportError, exceptions.BackendNotAvailableException):
-    pass
 
-try:
-    from .kubernetes import KubernetesBackend
+def _get_backend(name):
+    """Load an optional backend on first use, preserving errors from its imports."""
+    if name in BACKENDS:
+        return BACKENDS[name]
 
-    BACKENDS["kubernetes"] = KubernetesBackend()
-except (ImportError, exceptions.BackendNotAvailableException):
-    pass
+    if name == "local" and find_spec("yadage") is not None:
+        from .local import LocalBackend
 
-try:
-    from .local import LocalBackend
+        backend = LocalBackend()
+    elif name == "kubernetes" and find_spec("kubernetes") is not None:
+        from .kubernetes import KubernetesBackend
 
-    BACKENDS["local"] = LocalBackend()
-except (ImportError, exceptions.BackendNotAvailableException):
-    pass
+        backend = KubernetesBackend()
+    elif (
+        name == "reana"
+        and find_spec("reana_client") is not None
+        and find_spec("reana_commons") is not None
+    ):
+        from .reana import ReanaBackend
 
-try:
-    from .docker import DockerBackend, setup_docker
+        backend = ReanaBackend()
+    else:
+        message = f"Backend '{name}' is not installed"
+        raise exceptions.BackendNotAvailableException(message)
 
-    BACKENDS["docker"] = DockerBackend()
-except (ImportError, exceptions.BackendNotAvailableException):
-    pass
+    BACKENDS[name] = backend
+    return backend
 
 
 def get_shell_packtivity(name, spec, backend):
@@ -70,29 +73,26 @@ echo '{json.dumps(dockerconfig)}' > ~/.docker/config.json
 
 def run_sync_packtivity(name, spec, backend):
     assert backend in ["local", "docker"]
-    BACKENDS[backend].run_packtivity(name, spec)
+    _get_backend(backend).run_packtivity(name, spec)
 
 
 def run_sync(name, spec, backend):
     assert backend in ["local", "docker"]
-    BACKENDS[backend].run_workflow(name, spec)
+    _get_backend(backend).run_workflow(name, spec)
 
 
 def run_async(name, spec, backend):
     assert backend in ["kubernetes", "reana"]
-    return BACKENDS[backend].submit(name, spec)
+    return _get_backend(backend).submit(name, spec)
 
 
 def check_async(name, backend):
     assert backend in ["kubernetes", "reana"]
-    return BACKENDS[backend].check_workflow(name)
+    return _get_backend(backend).check_workflow(name)
 
 
 def check_backend(backend):
-    try:
-        return BACKENDS[backend].check_backend()
-    except KeyError:
-        raise BackendNotAvailableException
+    return _get_backend(backend).check_backend()
 
 
 def install_backend(backend):
